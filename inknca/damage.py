@@ -53,14 +53,14 @@ def smudge(ink, rng):
     return x
 
 
-def collapse(ink, rng, max_offset=10):
-    """Push all the ink together into one fresh deposit near where it was."""
+def collapse(ink, rng, max_offset=10, kinds=KINDS):
+    """Push all the ink together into one fresh deposit (of one of `kinds`) near where it was."""
     H, W = ink.shape
     cy, cx = center_of_mass(ink.cpu())
     cy = min(max(cy + rng.uniform(-max_offset, max_offset), 12), H - 12)
     cx = min(max(cx + rng.uniform(-max_offset, max_offset), 12), W - 12)
-    name = list(KINDS)[rng.integers(len(KINDS))]
-    return torch.as_tensor(KINDS[name](H, W, cy, cx, rng, float(ink.sum())), dtype=ink.dtype, device=ink.device)
+    name = list(kinds)[rng.integers(len(kinds))]
+    return torch.as_tensor(kinds[name](H, W, cy, cx, rng, float(ink.sum())), dtype=ink.dtype, device=ink.device)
 
 
 def _mix(h, stay, stay_h, arrived, arrived_h):
@@ -75,8 +75,8 @@ def _result(h, moved, memory):
 
 def drag(ink, h, rng, memory="move", steps=None, radius=None, strength=0.6):
     """The demo's smudge tool: drag a brush along a wandering path; each step, a share of the ink under
-    the brush moves one site along. Ink that would leave the grid stays put."""
-    x, hh = ink.clone(), h.clone()
+    the brush moves one site along. Ink that would leave the grid stays put. h can be None for ink alone."""
+    x, hh = ink.clone(), (h.clone() if h is not None else None)
     H, W = x.shape
     nz = torch.nonzero(x > 0.05)
     if len(nz) == 0:
