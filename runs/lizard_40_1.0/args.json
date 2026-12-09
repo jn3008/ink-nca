@@ -1,0 +1,68 @@
+{
+ "recipe": "1.0",
+ "target": "targets/lizard_40.png",
+ "target_size": 40,
+ "out": "runs/lizard_40_1.0",
+ "iters": 6000,
+ "batch": 32,
+ "pool": 1024,
+ "seed": 0,
+ "resume": null,
+ "save_every": 500,
+ "stop_after": 0,
+ "width": 256,
+ "hclip": 4.0,
+ "fire": 0.5,
+ "lr": 0.001,
+ "spike": 5.0,
+ "size": 96,
+ "fresh": 4,
+ "min_age": 6,
+ "reset": 1.0,
+ "damage": 4,
+ "hold": 4,
+ "hold_blur": [
+  0.5,
+  2.0
+ ],
+ "age_every": 4,
+ "age_n": 8,
+ "age_ticks": 300,
+ "ticks": [
+  64,
+  112
+ ],
+ "long_ticks": [
+  96,
+  160
+ ],
+ "long_from": 0.65,
+ "loss_times": 4,
+ "frac": [
+  0.25,
+  1.3
+ ],
+ "split": 0.5,
+ "merge_max": 36.0,
+ "far": 0.25,
+ "far_min": 48.0,
+ "far_frac": [
+  0.35,
+  0.8
+ ],
+ "stroke_max": 90.0,
+ "curriculum": 0.4,
+ "detail": 4.0,
+ "frac_floor": 0.25,
+ "pyramid": 2.4,
+ "levels": 5,
+ "old_steps": 400,
+ "old_weight": 2.0,
+ "finished_loss": 0.01,
+ "drift": 0.3,
+ "leash": 0.5,
+ "leash_radius": 4,
+ "leash_eps": 0.001,
+ "hidden": 16,
+ "budget": 219.66268920898438
+}

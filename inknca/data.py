@@ -187,9 +187,9 @@ def random_deposit(H, W, rng, budget, cy, cx):
     return torch.as_tensor(KINDS[name](H, W, cy, cx, rng, budget), dtype=torch.float32)
 
 
-def split_deposit(H, W, rng, budget, cy, cx, spread=22, max_apart=None):
-    """The budget split unevenly over 2-3 deposits whose combined centre of mass is (cy, cx),
-    no two of them more than `max_apart` apart."""
+def split_deposit(H, W, rng, budget, cy, cx, spread=22, max_apart=None, kinds=KINDS):
+    """The budget split unevenly over 2-3 deposits (each one of `kinds`) whose combined centre of mass
+    is (cy, cx), no two of them more than `max_apart` apart."""
     n = int(rng.integers(2, 4))
     frac = np.maximum(rng.dirichlet(np.ones(n)), 0.05)
     frac /= frac.sum()
@@ -200,6 +200,6 @@ def split_deposit(H, W, rng, budget, cy, cx, spread=22, max_apart=None):
     offs -= (frac[:, None] * offs).sum(0)
     g = np.zeros((H, W))
     for f, (oy, ox) in zip(frac, offs):
-        name = list(KINDS)[rng.integers(len(KINDS))]
-        g += KINDS[name](H, W, min(max(cy + oy, 4), H - 5), min(max(cx + ox, 4), W - 5), rng, budget * f)
+        name = list(kinds)[rng.integers(len(kinds))]
+        g += kinds[name](H, W, min(max(cy + oy, 4), H - 5), min(max(cx + ox, 4), W - 5), rng, budget * f)
     return torch.as_tensor(g * (budget / g.sum()), dtype=torch.float32)

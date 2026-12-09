@@ -1,3 +1,13 @@
 .venv/
 __pycache__/
 .DS_Store
+
+# training runs: only the final models are kept
+runs/*
+!runs/*/
+runs/*/*
+!runs/*/model.pt
+!runs/*/args.json
+!runs/*/train_log.csv
+
+results*/
