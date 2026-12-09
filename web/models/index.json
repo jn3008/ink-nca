@@ -1,0 +1,5 @@
+[
+  {"name": "bee 1.0", "note": "16 memory channels", "about": "Recipe 1.0, trained with --seed 1.", "file": "bee-1.0.json", "source": "runs/honeybee_32_1.0_seed1/model.pt"},
+  {"name": "bee 1.1", "note": "14 memory channels", "about": "Recipe 1.1.", "file": "bee-1.1.json", "source": "runs/honeybee_32_1.1/model.pt"},
+  {"name": "lizard 1.1", "note": "14 memory channels", "about": "Recipe 1.1, on the 32 x 32 lizard.", "file": "lizard-1.1.json", "source": "runs/lizard_32_1.1/model.pt"}
+]

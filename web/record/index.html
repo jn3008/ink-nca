@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ink NCA recorder</title>
+  <!--
+  The app (the build in dist/, loaded in a frame, so the simulation code lives in one place) plus a recorder.
+  Build it first: cd web && npm install && npm run build.
+  Needs record_server.py, which serves web/ and writes the frames:
+
+      python3 web/record/record_server.py      ->  http://localhost:8766/record/
+
+  URL parameters are passed on to the embed (e.g. ?model=bee 1.1&grid=96x96).
+  Every frame in which the simulation advances is saved as z001.png, z002.png, ... in the output folder, at
+  the grid's own resolution (one pixel per site): the ticked channels side by side, in the chosen number of rows.
+  -->
+  <style>
+    :root {
+      --text: #1b1b1a;
+      --muted: #77766f;
+      --line: #d3d1ca;
+      --soft: #ecebe6;
+      --accent: #2a78d6;
+      --rec: #e34948;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      display: flex;
+      background: #fff;
+      color: var(--text);
+      font: 12.5px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    #sim { flex: 1; min-width: 0; border: 0; }
+
+    aside {
+      width: 250px;
+      flex: none;
+      border-left: 1px solid var(--line);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    h1 { font-size: 13px; margin: 0; }
+    label { display: flex; flex-direction: column; gap: 4px; }
+    .k { color: var(--muted); }
+    .row { display: flex; gap: 8px; }
+    .row > label { flex: 1; }
+
+    input[type=text], input[type=number], select {
+      font: inherit;
+      padding: 5px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button.recording { background: var(--rec); border-color: var(--rec); }
+    button.warn { background: #fff; color: var(--rec); border-color: var(--rec); }
+
+    details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+    summary { cursor: pointer; color: var(--muted); }
+    #channels { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; margin-top: 8px; }
+    #channels label { flex-direction: row; align-items: center; gap: 5px; }
+    .sw { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line); flex: none; }
+    .links { display: flex; gap: 10px; }
+    .links a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+    #status { color: var(--muted); min-height: 3em; overflow-wrap: anywhere; white-space: pre-line; }
+    #status.err { color: var(--rec); }
+    #preview { image-rendering: pixelated; max-width: 100%; border: 1px solid var(--line); align-self: flex-start; }
+
+    @media (max-width: 640px) {
+      body { flex-direction: column; }
+      #sim { min-height: 60vh; }
+      aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+
+<body>
+  <iframe id="sim" title="Ink NCA"></iframe>
+  <aside>
+    <h1>Recorder</h1>
+    <label><span class="k">Output folder</span>
+      <input id="dir" type="text" spellcheck="false" placeholder="recordings/run1"></label>
+    <button id="rec">Start recording</button>
+    <div id="status">Loading…</div>
+    <div class="row">
+      <label><span class="k">Rows</span><input id="rows" type="number" min="1" max="17" step="1"></label>
+      <label><span class="k">Alignment</span><select id="align">
+          <option value="left">Left</option>
+          <option value="center">Centre</option>
+          <option value="right">Right</option>
+        </select></label>
+    </div>
+    <details id="chbox">
+      <summary>Channels to record (<span id="chcount">1</span>)</summary>
+      <div class="links"><a id="all">all</a><a id="none">ink only</a></div>
+      <div id="channels"></div>
+    </details>
+    <span class="k">Last frame</span>
+    <canvas id="preview" width="1" height="1"></canvas>
+  </aside>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const sim = $('sim');
+      // Record from the full model list unless ?list= says otherwise (the app's own list is the website's short one).
+      const params = new URLSearchParams(location.search);
+      if (!params.has('list')) params.set('list', '../models/index.json');
+      sim.src = '../dist/?' + params;
+
+      // Settings, remembered in this browser (convenience only).
+      const S = { dir: 'recordings/run1', rows: 1, align: 'left', channels: [0] };
+      try { Object.assign(S, JSON.parse(localStorage.getItem('inkRecorder') || '{}')); } catch (e) { /* defaults */ }
+      const save = () => { try { localStorage.setItem('inkRecorder', JSON.stringify(S)); } catch (e) { /* ignore */ } };
+      $('dir').value = S.dir; $('rows').value = S.rows; $('align').value = S.align;
+      $('dir').oninput = () => { S.dir = $('dir').value; confirmOverwrite = false; syncButton(); save(); };
+      $('rows').oninput = () => { S.rows = Math.max(1, parseInt($('rows').value, 10) || 1); save(); };
+      $('align').onchange = () => { S.align = $('align').value; save(); };
+
+      let api = null, C = 0, recording = false, n = 0, confirmOverwrite = false;
+      const status = (msg, err = false) => { $('status').textContent = msg; $('status').classList.toggle('err', err); };
+
+      // ---------------------------------------------------------------- channel checklist
+      function buildChannels() {
+        const box = $('channels');
+        box.innerHTML = '';
+        S.channels = S.channels.filter((k) => k <= C);
+        if (!S.channels.length) S.channels = [0];
+        for (let k = 0; k <= C; k++) {
+          const lab = document.createElement('label'), cb = document.createElement('input'), sw = document.createElement('span');
+          cb.type = 'checkbox'; cb.checked = S.channels.includes(k);
+          cb.onchange = () => {
+            S.channels = cb.checked ? [...new Set([...S.channels, k])] : S.channels.filter((x) => x !== k);
+            S.channels.sort((a, b) => a - b); $('chcount').textContent = S.channels.length; save();
+          };
+          sw.className = 'sw';
+          if (k === 0) sw.style.background = '#1b1b1a';
+          else { const [r, g, b] = api.colour(k); sw.style.background = `rgb(${r | 0},${g | 0},${b | 0})`; }
+          lab.append(cb, sw, k === 0 ? 'ink' : `hidden ${k}`);
+          box.append(lab);
+        }
+        $('chcount').textContent = S.channels.length;
+      }
+      $('all').onclick = () => { S.channels = Array.from({ length: C + 1 }, (_, k) => k); save(); buildChannels(); };
+      $('none').onclick = () => { S.channels = [0]; save(); buildChannels(); };
+
+      // ---------------------------------------------------------------- composing a frame
+      // Tiles of H x W (one pixel per site), filled row by row; a shorter last row is aligned left/centre/right.
+      const out = document.createElement('canvas'), octx = out.getContext('2d');
+      function compose(snap) {
+        const ks = S.channels.filter((k) => k <= snap.C), m = ks.length;
+        const R = Math.min(S.rows, m), cols = Math.ceil(m / R), w = snap.W, h = snap.H;
+        out.width = cols * w; out.height = R * h;
+        octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height);
+        ks.forEach((k, j) => {
+          const row = Math.floor(j / cols), p = j % cols, inRow = Math.min(cols, m - row * cols);
+          const free = (cols - inRow) * w, shift = S.align === 'center' ? Math.floor(free / 2) : S.align === 'right' ? free : 0;
+          octx.putImageData(new ImageData(api.pixels(snap, k), w, h), shift + p * w, row * h);
+        });
+        const pv = $('preview'), pc = pv.getContext('2d');
+        pv.width = out.width; pv.height = out.height; pc.drawImage(out, 0, 0);
+        pv.style.width = `${Math.min(222, out.width * 2)}px`;
+        return new Promise((ok) => out.toBlob(ok, 'image/png'));
+      }
+
+      const q = (extra) => `dir=${encodeURIComponent(S.dir)}${extra || ''}`;
+      async function saveFrame() {
+        const snap = await api.snapshot();
+        if (!snap || !recording) return;
+        n += 1;
+        const name = `z${String(n).padStart(3, '0')}.png`, blob = await compose(snap);
+        const r = await fetch(`/save?${q('&name=' + name)}`, { method: 'POST', body: blob }).catch(() => null);
+        const j = r ? await r.json().catch(() => ({})) : { error: 'recorder server not reachable (python3 web/record/record_server.py)' };
+        if (!r || !r.ok) { stop(); status(`Stopped: ${j.error || r.status}`, true); return; }
+        if (recording) status(`Recording: ${n} frame${n > 1 ? 's' : ''}, step ${snap.t}\n→ ${j.saved}`);
+        else status(`Stopped after ${n} frame${n === 1 ? '' : 's'}.\n→ last: ${j.saved}`);
+      }
+
+      // ---------------------------------------------------------------- start / stop
+      function syncButton() {
+        $('rec').textContent = recording ? 'Stop recording' : confirmOverwrite ? 'Overwrite and record' : 'Start recording';
+        $('rec').className = recording ? 'recording' : confirmOverwrite ? 'warn' : '';
+        $('dir').disabled = recording;
+      }
+      function stop() { recording = false; api.onFrame = null; confirmOverwrite = false; syncButton(); }
+      $('rec').onclick = async () => {
+        if (!api) return;
+        if (recording) { stop(); status(`Stopped after ${n} frame${n === 1 ? '' : 's'}.`); return; }
+        if (!S.dir.trim()) { status('Type an output folder first.', true); return; }
+        const r = await fetch(`/info?${q()}`).catch(() => null);
+        if (!r) { status('Recorder server not reachable. Run: python3 web/record/record_server.py', true); return; }
+        const info = await r.json();
+        if (!r.ok) { status(info.error, true); return; }
+        if (info.existing > 0 && !confirmOverwrite) {
+          confirmOverwrite = true; syncButton();
+          status(`${info.dir} already has ${info.existing} z*.png frames. Click again to overwrite them, or change the folder.`, true);
+          return;
+        }
+        recording = true; n = 0; confirmOverwrite = false; syncButton();
+        api.onFrame = saveFrame;
+        const st = api.info();
+        status(st.released ? `Recording into ${info.dir}` : `Armed: recording into ${info.dir} starts when the ink is released.`);
+        if (st.released) await saveFrame();  // the state at the moment recording starts
+      };
+
+      // ---------------------------------------------------------------- connect to the embed
+      setInterval(() => {
+        const a = sim.contentWindow && sim.contentWindow.inkNCA;
+        if (!a) return;
+        if (!api) { api = a; status('Ready. Release the ink in the canvas, then record (or record first: it waits).'); }
+        if (sim.contentWindow.inkNCA !== api) { api = a; if (recording) api.onFrame = saveFrame; }  // embed reloaded
+        const c = api.info().C;
+        if (c !== C) { C = c; buildChannels(); }
+      }, 300);
+      syncButton();
+    })();
+  </script>
+</body>
+
+</html>

@@ -11,3 +11,8 @@ runs/*/*
 !runs/*/train_log.csv
 
 results*/
+
+# the web app: dependencies and the build
+web/node_modules/
+web/dist/
+web/.vite/

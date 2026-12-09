@@ -79,6 +79,22 @@ python compose_figure.py a.png b.png --captions "tick 0" "tick 3000" --out figur
 python export_weights.py add runs/honeybee_32_1.0/model.pt --name "bee 1.0"
 ```
 
+## Web app
+
+`web/` runs the rule in the browser (React and TensorFlow.js, built with Vite): draw some ink, release
+it, then smudge or pull the image around.
+
+```sh
+cd web && npm install
+npm run dev                                  # work on it
+npm run build                                # the embeddable page, in web/dist/
+python3 record/record_server.py              # record it frame by frame: http://localhost:8766/record/
+```
+
+`web/models/` holds the exported models, and `web/models.js` picks which go into the build (comment a line
+out to leave a model out). `dist/` is self-contained: copy it to a site and embed it with
+`<iframe src="dist/?model=bee">`. The URL options are listed in `web/index.html`.
+
 ## Files
 
 | | |
@@ -92,5 +108,6 @@ python export_weights.py add runs/honeybee_32_1.0/model.pt --name "bee 1.0"
 | `evaluate.py` | the tests behind the results above |
 | `render_sim.py`, `compose_figure.py` | frames and figures |
 | `export_weights.py` | models for the web app |
+| `web/` | the web app, and a recorder for making videos of it |
 | `targets/` | the honeybee and the lizard |
 | `runs/` | the final models, with their settings and training logs |

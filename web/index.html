@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ink NCA</title>
+    <!--
+    Embeddable ink NCA canvas with a small control panel on its right. Fills whatever frame it is put in; the page
+    background is transparent and the styling assumes a light host page. Choose its models in web/models.js.
+    After `npm run build`, dist/ is self-contained: copy that folder to a site and embed it:
+
+      <iframe src="dist/?model=bee&grid=72x160&preset=two&sep=30&release=1"
+              style="width:100%;aspect-ratio:2/1;border:0" loading="lazy"></iframe>
+
+    URL parameters (all optional):
+      model=<name>          the model with this name, else the first whose name starts with it (default: first listed)
+      models=<p1>,<p2>      only offer models whose names start with one of these prefixes
+      list=<file.json>      another model list (default models/index.json: the models in web/models.js);
+                            ../models/index.json is the full list in models/ (when web/ is served)
+      grid=HxW              e.g. 72x160 (default), 96x96, 128x256
+      preset=one|two        start with one blob or two half-budget blobs
+      sep=<sites>           separation for preset=two (default 40)
+      budget=<x>            ink budget as a multiple of the model's full budget (default 1)
+      speed=<n>             steps per frame (default 4)
+      fire=<p>              firing rate (default: the model's training rate)
+      release=1             release the ink and start running immediately
+      channel=<k>           show hidden channel k (1-16) instead of the ink (0 = ink, the default)
+      torus=0               bounded paper instead of the default torus (opposite edges joined)
+      panel=0               hide the control panel (canvas only)
+      backend=webgpu|webgl|cpu
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
